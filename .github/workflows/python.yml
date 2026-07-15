@@ -10,148 +10,125 @@ on:
 
 jobs:
   devsecops:
-
     runs-on: ubuntu-latest
 
     permissions:
       contents: read
-      security-events: write
 
     steps:
-
-      ####################################################
+      #################################################
       # Checkout
-      ####################################################
-
+      #################################################
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      ####################################################
+      #################################################
       # Python
-      ####################################################
-
+      #################################################
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Upgrade pip
-        run: |
-          python -m pip install --upgrade pip
-
-      ####################################################
+      #################################################
       # Install
-      ####################################################
-
+      #################################################
       - name: Install Dependencies
         run: |
+          python -m pip install --upgrade pip
           pip install -r app/requirements.txt
           pip install pytest flake8 bandit
 
-      ####################################################
-      # Folder Report
-      ####################################################
-
+      #################################################
+      # Report Folder
+      #################################################
       - name: Create Reports Folder
         run: mkdir -p reports
 
-      ####################################################
-      # Show Project
-      ####################################################
-
+      #################################################
+      # Project Structure
+      #################################################
       - name: Show Project Structure
         run: |
           pwd
           ls -R
 
-      ####################################################
+      #################################################
       # Compile
-      ####################################################
-
+      #################################################
       - name: Compile Python
         run: |
           python -m compileall app
 
-      ####################################################
+      #################################################
       # Lint
-      ####################################################
-
+      #################################################
       - name: Lint (flake8)
         run: |
           flake8 app
 
-      ####################################################
+      #################################################
       # Unit Test
-      ####################################################
-
+      #################################################
       - name: Run Unit Test
         env:
           PYTHONPATH: .
         run: |
           pytest -v
 
-      ####################################################
-      # Bandit
-      ####################################################
-
-      - name: Bandit SAST
+      #################################################
+      # Bandit (SAST)
+      #################################################
+      - name: Bandit Scan
         run: |
           bandit -r app \
-          -f json \
-          -o reports/bandit.json || true
+            -f json \
+            -o reports/bandit.json || true
 
-      ####################################################
-      # Semgrep
-      ####################################################
-
-      - name: Semgrep SAST
-        uses: returntocorp/semgrep-action@v1
+      #################################################
+      # Semgrep (SAST)
+      #################################################
+      - name: Semgrep Scan
+        uses: semgrep/semgrep-action@v1
         with:
           config: auto
 
-      ####################################################
-      # Gitleaks
-      ####################################################
-
-      - name: Gitleaks Secret Scan
+      #################################################
+      # Gitleaks (Secret Scan)
+      #################################################
+      - name: Gitleaks Scan
         uses: gitleaks/gitleaks-action@v2
 
-      ####################################################
-      # Trivy Filesystem (SCA)
-      ####################################################
-
+      #################################################
+      # Trivy Filesystem Scan (SCA)
+      #################################################
       - name: Trivy Filesystem Scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           scan-type: fs
           scan-ref: .
-          format: json
-          output: reports/trivy-fs.json
+          format: table
 
-      ####################################################
+      #################################################
       # Docker Build
-      ####################################################
-
+      #################################################
       - name: Build Docker Image
         run: |
           docker build -t devsecops-lab:latest .
 
-      ####################################################
-      # Trivy Image
-      ####################################################
-
+      #################################################
+      # Trivy Image Scan
+      #################################################
       - name: Trivy Image Scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: devsecops-lab:latest
-          format: json
-          output: reports/trivy-image.json
+          format: table
 
-      ####################################################
-      # Upload Report
-      ####################################################
-
-      - name: Upload Security Reports
+      #################################################
+      # Upload Reports
+      #################################################
+      - name: Upload Reports
         uses: actions/upload-artifact@v4
         with:
           name: security-reports
